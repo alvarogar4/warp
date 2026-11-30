@@ -1,0 +1,47 @@
+name: Verify Warp OSS on macOS
+on:
+  push:
+    branches: [alvarogar4/verify-14835]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: macos-15
+    timeout-minutes: 140
+    env:
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_INCREMENTAL: '0'
+      WARP_SKIP_COMMON_SKILLS_INSTALL: '1'
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+          persist-credentials: false
+      - name: Compile the repository's Metal shaders
+        run: |
+          xcrun -sdk macosx metal --version || xcodebuild -downloadComponent MetalToolchain
+          d=crates/warpui/src/platform/mac/rendering/metal/shaders
+          xcrun -sdk macosx metal -c "$d/shaders.metal" -o "$RUNNER_TEMP/shaders.air" -mmacosx-version-min=10.14
+          xcrun -sdk macosx metallib "$RUNNER_TEMP/shaders.air" -o "$RUNNER_TEMP/shaders.metallib"
+          shasum -a 256 "$d"/* "$RUNNER_TEMP/shaders.metallib"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: warpui-metal
+          path: ${{ runner.temp }}/shaders.metallib
+      - name: Prepare build tools
+        run: |
+          command -v protoc || brew install protobuf
+          rustc --version
+          ./script/install_cargo_bundle
+          df -h .
+      - name: Bundle Warp OSS
+        run: |
+          ./script/run --dont-open
+          ditto -c -k --sequesterRsrc --keepParent target/debug/bundle/osx/WarpOss.app WarpOss.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WarpOss-arm64
+          path: WarpOss.zip
+      - name: Run the macOS shortcut test
+        run: cargo test --locked -p warp --lib --features gui macos_alt_screen_editing_shortcuts
