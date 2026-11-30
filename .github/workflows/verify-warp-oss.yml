@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   verify:
-    runs-on: macos-15
+    runs-on: macos-26-intel
     timeout-minutes: 140
     env:
       CARGO_PROFILE_DEV_DEBUG: '0'
@@ -41,7 +41,7 @@ jobs:
           ditto -c -k --sequesterRsrc --keepParent target/debug/bundle/osx/WarpOss.app WarpOss.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: WarpOss-arm64
+          name: WarpOss-x86_64
           path: WarpOss.zip
       - name: Run the macOS shortcut test
         run: cargo test --locked -p warp --lib --features gui macos_alt_screen_editing_shortcuts
